@@ -1,0 +1,88 @@
+# Titanic Survival Prediction - Data Science Project
+
+# 1. Libraries
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.model_selection import train_test_split, GridSearchCV
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.preprocessing import LabelEncoder
+
+# 2. Load Dataset
+df = pd.read_csv("titanic.csv")  # Download from Kaggle
+
+# 3. Exploratory Data Analysis (EDA)
+print("First 5 rows:\n", df.head())
+print("\nData Info:\n", df.info())
+print("\nMissing Values:\n", df.isnull().sum())
+print("\nSurvival Counts:\n", df['Survived'].value_counts())
+
+# Visualize survival by Sex
+sns.countplot(x='Survived', hue='Sex', data=df)
+plt.title('Survival by Sex')
+plt.show()
+
+# Visualize survival by Pclass
+sns.countplot(x='Survived', hue='Pclass', data=df)
+plt.title('Survival by Passenger Class')
+plt.show()
+
+# 4. Data Cleaning & Preprocessing
+df['Age'].fillna(df['Age'].median(), inplace=True)
+df['Embarked'].fillna(df['Embarked'].mode()[0], inplace=True)
+df['Fare'].fillna(df['Fare'].median(), inplace=True)
+df.drop('Cabin', axis=1, inplace=True)  # Too many missing values
+
+# Encode categorical variables
+le_sex = LabelEncoder()
+df['Sex'] = le_sex.fit_transform(df['Sex'])  # male=1, female=0
+df = pd.get_dummies(df, columns=['Embarked'], drop_first=True)
+
+# 5. Feature Engineering
+df['FamilySize'] = df['SibSp'] + df['Parch'] + 1
+df.drop(['Name', 'Ticket', 'SibSp', 'Parch', 'PassengerId'], axis=1, inplace=True)
+
+# 6. Visualize correlations
+plt.figure(figsize=(10,6))
+sns.heatmap(df.corr(), annot=True, cmap='coolwarm')
+plt.title('Feature Correlation')
+plt.show()
+
+# 7. Split Data
+X = df.drop('Survived', axis=1)
+y = df['Survived']
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# 8. Model Building
+rf_model = RandomForestClassifier(random_state=42)
+rf_model.fit(X_train, y_train)
+
+# 9. Predictions
+y_pred = rf_model.predict(X_test)
+
+# 10. Evaluation
+accuracy = accuracy_score(y_test, y_pred)
+print("\nModel Accuracy:", accuracy)
+print("\nClassification Report:\n", classification_report(y_test, y_pred))
+
+# Confusion Matrix
+cm = confusion_matrix(y_test, y_pred)
+sns.heatmap(cm, annot=True, fmt='d', cmap='Blues')
+plt.title('Confusion Matrix')
+plt.xlabel('Predicted')
+plt.ylabel('Actual')
+plt.show()
+
+# 11. Feature Importance
+importances = rf_model.feature_importances_
+features = X.columns
+indices = np.argsort(importances)
+
+plt.figure(figsize=(10,6))
+plt.title('Feature Importances')
+plt.barh(range(len(indices)), importances[indices], color='green', align='center')
+plt.yticks(range(len(indices)), [features[i] for i in indices])
+plt.xlabel('Importance')
+plt.show()
